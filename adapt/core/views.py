@@ -1,36 +1,29 @@
-from django.contrib.auth import models
-from django.shortcuts import render,redirect
+from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
-from .forms import SignupForm
-from rest_framework.response import Response
-from django.http import JsonResponse
-import pandas as pd
-from django.http import JsonResponse
-from .models import Device, Incident
 from django.contrib import messages
-from rest_framework import status
-from rest_framework.decorators import api_view
-import joblib
-import os
-from django.http import HttpResponse
-from .forms import SignupForm, EmergencyContactForm
-from .models import Device, Incident, EmergencyContact
-from django.shortcuts import render, redirect, get_object_or_404
+from django.http import JsonResponse, HttpResponse
 from django.db.models import Avg, Count, Q
 from django.utils import timezone
 from datetime import timedelta
+from rest_framework.response import Response
+from rest_framework import status
+from django.conf import settings
+from rest_framework.decorators import api_view
+from .forms import SignupForm, EmergencyContactForm
+from .models import Device, Incident, EmergencyContact
+import pandas as pd
+import joblib
+import os
 from twilio.rest import Client
 
+# Create your views here.==================================================================================
 
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-
-model_path = os.path.join(BASE_DIR, "distress_model.pkl")
+model_path = os.path.join(settings.BASE_DIR, "ai_model", "distress_model.pkl")
 
 model = joblib.load(model_path)
 
-# Create your views here.
 # login logic 
 def login_view(request):
     if request.method == "POST":
@@ -127,7 +120,7 @@ def alert_api(request):
         "CRITICAL": 3
         }
     
-    threat_level = THREAT_MAP.get(prediction, 0)
+    threat_level = calculate_threat(bpm, fall, sos)
 
     incident = Incident.objects.create(
         device=device,
@@ -140,7 +133,7 @@ def alert_api(request):
     )
 
     # 🚨 SEND SMS IF CRITICAL
-    if prediction == "CRITICAL" and latitude and longitude and incident.timestamp > timezone.now() - timedelta(minutes=1):
+    if prediction == "CRITICAL":
         send_emergency_sms(latitude, longitude)
 
     print("📡 DATA RECEIVED:", request.data)
@@ -148,7 +141,8 @@ def alert_api(request):
 
     return JsonResponse({
     "status": "success",
-    "ai_result": prediction
+    # "ai_result": prediction,
+    "threat_level": threat_level
 })
 
 
@@ -183,7 +177,7 @@ def incident_list(request):
     incidents = []
     for d in data:
         incidents.append({
-            "device_id": d.device_id,
+            "device_id": d.device.device_id,
             "bpm": d.bpm,
             "fall": d.fall,
             "sos": d.sos,
@@ -256,28 +250,18 @@ def delete_contact(request, pk):
 
 #sms sending logic===================================================
 
-def send_emergency_sms(lat, lon):
-
-    account_sid = "AC5e1208bd8c34f5267b8a5b473f55e695"
-    auth_token = "e15d28aff8f1dbeafe60cb41cc6fb164"
-
-    client = Client(account_sid, auth_token)
-
+def send_emergency_sms(lat,lon):
+    client = Client(settings.TWILIO_ACCOUNT_SID, settings.TWILIO_AUTH_TOKEN)
+    phone_number = settings.TWILIO_PHONE_RECIVER 
+    To_number =settings.TWILIO_PHONE
     location_link = f"https://www.google.com/maps?q={lat},{lon}"
-
     message = f"""
 🚨 SAFETY ALERT 🚨
-
 Critical situation detected!
-
 Location:
 {location_link}
 """
 
-    message = client.messages.create(
-        body=message,
-        from_="+19853364442",   
-        to="+919699794623"      
-    )
+    message = client.messages.create( body=message, from_=To_number, to=phone_number )
 
     print("📩 Twilio SMS Sent:", message.sid)

@@ -4,6 +4,7 @@ from django.contrib.auth.models import User
 
 class Device(models.Model):
     device_id = models.CharField(max_length=100, unique=True)
+    
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):

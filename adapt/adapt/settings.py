@@ -123,3 +123,11 @@ STATIC_URL = 'static/'
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
+
+
+TWILIO_PHONE = "+19853364442"
+
+TWILIO_ACCOUNT_SID='AC5e1208bd8c34f5267b8a5b473f55e695'
+TWILIO_AUTH_TOKEN='e15d28aff8f1dbeafe60cb41cc6fb164'
+
+TWILIO_PHONE_RECIVER="+919699794623"
